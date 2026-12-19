@@ -1,0 +1,28 @@
+{
+  "name": "backcountry-run",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Off-road, off the grid",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "startup": "python3 scripts/startup-images.py > /dev/null",
+    "artwork": "node scripts/artwork.mjs && npm run startup"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@hugeicons/core-free-icons": "^4.5.0"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}
