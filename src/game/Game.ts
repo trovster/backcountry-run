@@ -41,19 +41,23 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, parent: HTMLElement, seed: number, stats = false) {
     this.engine = new Engine(canvas, true, { stencil: true, powerPreference: 'high-performance' }, true)
-    this.engine.setHardwareScalingLevel(Math.max(1, devicePixelRatio / 1.25, canvas.clientWidth * devicePixelRatio / 1920))
+    const quality = readQuality()
+    // Render pixels per CSS pixel by quality (touch devices default to medium), capped at 1920 pixels across for big desktop windows.
+    const ratio = Math.min(devicePixelRatio, quality === 'high' ? 1.5 : quality === 'medium' ? 1.25 : 1)
+    this.engine.setHardwareScalingLevel(Math.max(1 / ratio, canvas.clientWidth / 1920))
     this.scene = new Scene(this.engine)
     this.scene.skipPointerMovePicking = true
     const sun = createSky(this.scene)
     this.chase = new ChaseCamera(this.scene)
     this.scene.activeCamera = this.chase.camera
-    const quality = readQuality()
     createLook(this.scene, this.chase.camera, quality)
     this.controls = new TouchControls(parent, this.input, {
       start: () => this.start(), pause: () => this.togglePause(), reset: () => this.reset(), mute: () => this.toggleMute(),
     })
     this.controls.setMuted(this.muted)
-    addEventListener('resize', () => this.engine.resize(), { signal: this.controller.signal })
+    // Follow the canvas's own size, not window resize: iOS rotations and the home-screen height fix change it without a usable resize event.
+    const sizer = new ResizeObserver(() => this.engine.resize())
+    sizer.observe(canvas); this.controller.signal.addEventListener('abort', () => sizer.disconnect())
     addEventListener('blur', () => { if (this.started && !this.paused) this.togglePause() }, { signal: this.controller.signal })
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.started && !this.paused) this.togglePause() }, { signal: this.controller.signal })
     this.engine.runRenderLoop(() => this.frame())

@@ -21,7 +21,6 @@ export class TouchControls {
   private tiltStatus: HTMLElement
   private tiltButtons: NodeListOf<HTMLButtonElement>
   private input: Input
-  private started = false
   private wantTilt = false
   readonly root: HTMLElement
   constructor(parent: HTMLElement, input: Input, actions: Actions) {
@@ -39,7 +38,6 @@ export class TouchControls {
           </div>
           <div class="intro-actions">
             <button class="start-button" disabled><span class="label">Loading</span><span class="chev">···</span></button>
-            <button class="tilt-toggle intro-tilt" aria-pressed="false">${icons.tilt}<span>USE TILT STEERING</span></button>
           </div>
         </div>
         <div class="loading-status" role="status">Building Willow Valley…</div>
@@ -59,9 +57,8 @@ export class TouchControls {
       if (this.startButton.disabled) return
       // Both APIs are entered before any await, preserving the originating user gesture.
       actions.start()
-      if (this.wantTilt && !input.tilt) void this.enableTilt(true)
       // The intro text fades while the camera sweeps round (Game.start); Game calls play() when it lands.
-      this.started = true; document.body.classList.add('starting'); setTimeout(() => { this.overlay.hidden = true }, 800)
+      document.body.classList.add('starting'); setTimeout(() => { this.overlay.hidden = true }, 800)
       input.clear(); this.startButton.blur()
     })
     this.tiltButtons.forEach(el => el.addEventListener('click', () => {
@@ -86,7 +83,7 @@ export class TouchControls {
     document.body.classList.toggle('tilt', enabled)
     this.tiltButtons.forEach(b => {
       b.setAttribute('aria-pressed', String(enabled))
-      b.querySelector('span')!.textContent = enabled ? 'TILT ON' : this.started ? 'TILT OFF' : 'USE TILT STEERING'
+      b.querySelector('span')!.textContent = enabled ? 'TILT ON' : 'TILT OFF'
     })
     this.tiltStatus.textContent = on && !enabled ? 'No motion sensor found. Steering buttons are ready.' : enabled ? 'Tilt steering on. Hold your device like a steering wheel.' : ''
     setTimeout(() => { this.tiltStatus.textContent = '' }, 4000)
