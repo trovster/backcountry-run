@@ -10,16 +10,13 @@ const ROOT = resolve(import.meta.dirname, '..')
 const URL_ = process.argv[2] ?? process.env.ARTWORK_URL ?? 'http://127.0.0.1:5173/'
 const RAW = join(ROOT, 'node_modules/.cache/artwork')
 const BG = '#192e2c'
-// Where the social card is shot: the car is hidden and the camera is posed here (metres, radians). Tweak after changing the world.
-const OG = { x: 14, z: 235, yaw: 0, camera: [-8, 3.2, -3], target: [-14, 4, 100], fov: 0.9 } // the road to the Willow River bridge, mountains beyond
-
 const cache = join(homedir(), 'Library/Caches/ms-playwright')
 const BIN = [process.env.CHROME_BIN, ...(existsSync(cache) ? readdirSync(cache).filter(d => d.startsWith('chromium_headless_shell-')).map(d => join(cache, d, 'chrome-headless-shell-mac-arm64/chrome-headless-shell')) : []), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p))
 if (!BIN) throw new Error('No Chrome found: set CHROME_BIN')
 mkdirSync(RAW, { recursive: true })
 const profile = mkdtempSync(join(tmpdir(), 'artwork-'))
 const chrome = spawn(BIN, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: 'ignore' })
-const done = (code = 0) => { chrome.kill('SIGKILL'); rmSync(profile, { recursive: true, force: true }); process.exit(code) }
+const done = (code = 0) => { chrome.kill('SIGKILL'); rmSync(profile, { recursive: true, force: true, maxRetries: 4 }); process.exit(code) }
 for (let t = 0; !existsSync(join(profile, 'DevToolsActivePort')) || !readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').includes('\n'); t++) {
   if (t > 100) throw new Error('Chrome did not start')
   await new Promise(r => setTimeout(r, 100))
@@ -58,13 +55,20 @@ for (const [file, size, fill] of [['favicon-32', 32, .86], ['apple-touch-icon', 
   await shot(join(ROOT, 'public/assets/ui', `${file}.png`))
 }
 
+const waitForGame = () => run(`new Promise((res, rej) => {
+  const t0 = Date.now()
+  const tick = () => document.querySelector('.start-button:enabled') && !document.getElementById('splash')
+    ? res() : Date.now() - t0 > 90000 ? rej(new Error('game did not load')) : setTimeout(tick, 150)
+  tick()
+})`)
+
 // 2. Logo: the real start-screen lockup, rendered large and transparent, with and without the tagline (the splash draws its loading bar there).
 await open(URL_, 1800, 1300, true)
-await run(`document.fonts.ready.then(() => 0)`)
+await waitForGame()
 const geometry = await run(`(() => {
   const $ = (s) => document.querySelector(s)
   $('#splash')?.remove(); $('canvas').style.display = 'none'
-  for (const s of ['.intro-actions', '.loading-status']) $(s).style.display = 'none'
+  for (const s of ['.intro-actions', '.loading-status', '.toolbar']) $(s).style.display = 'none'
   for (const e of [document.documentElement, document.body, $('#app')]) e.style.background = 'transparent'
   $('.start-overlay').style.background = 'none'
   Object.assign($('.intro').style, { margin: '70px 0 0 90px', transform: 'none' }); $('.intro').style.setProperty('--f', '220px')
@@ -81,20 +85,11 @@ await sleep(100)
 await shot(join(RAW, 'logo-blank.png'))
 writeFileSync(join(RAW, 'logo.json'), JSON.stringify(geometry))
 
-// 3. Social card: the game itself with the car hidden and the camera posed, under the real lockup.
+// 3. Social card from the title scene, including the GLB buggy.
 await open(URL_, 2400, 1260)
-await run(`new Promise((res, rej) => { const t0 = Date.now(), tick = () => document.querySelector('.start-button:not(:disabled)') ? res() : Date.now() - t0 > 90000 ? rej(new Error('game did not load')) : setTimeout(tick, 250); tick() })`)
-await run(`(async () => {
-  const g = window.game, o = ${JSON.stringify(OG)}
-  for (const s of ['.intro-actions', '.loading-status']) document.querySelector(s).style.display = 'none'
-  document.querySelector('.intro').style.setProperty('--f', '200px')
-  g.teleport(o.x, o.z, undefined, o.yaw)
-  for (const m of g.buggy.shadowCasters) { let n = m; while (n.parent) n = n.parent; n.setEnabled(false) }
-  const cam = g.chase.camera.clone('og camera'), v = (a) => new g.chase.camera.position.constructor(...a)
-  cam.position = v(o.camera).addInPlace(g.vehicle.position); cam.setTarget(v(o.target).addInPlace(g.vehicle.position)); cam.fov = o.fov
-  g.scene.activeCamera = cam
-  await new Promise(r => setTimeout(r, 5000))
-})()`)
+await waitForGame()
+await run(`document.querySelectorAll('.intro-actions, .loading-status, .toolbar').forEach(el => el.hidden = true)`)
+await sleep(150)
 await shot(join(RAW, 'og-background.png'))
 ws.close(); chrome.kill('SIGKILL')
 

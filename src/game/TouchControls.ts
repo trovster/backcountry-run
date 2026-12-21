@@ -1,5 +1,8 @@
 import { Input } from './Input'
 import type { Control } from './Input'
+import type { Race, Options, Difficulty } from '../race/Race'
+import type { Track } from '../race/Track'
+import { drawCircuit, formatTime } from '../race/Map'
 import { icons } from './icons'
 
 /** Fades out the inline loading screen (#splash in index.html): fill its bar, then fade. */
@@ -11,10 +14,20 @@ function dismissSplash() {
   setTimeout(() => { splash.classList.add('done'); setTimeout(() => splash.remove(), 500) }, 250)
 }
 
-export interface Actions { start(): void; pause(): void; reset(): void; mute(): void }
+export interface Actions {
+  start(options?: Options): void
+  generate(): Track
+  menu(): void
+  restart(): void
+  pause(): void
+  reset(): void
+  mute(): void
+}
+
 export class TouchControls {
   private overlay: HTMLElement
-  private startButton: HTMLButtonElement
+  private setup: HTMLElement
+  private raceButton: HTMLButtonElement
   private status: HTMLElement
   private pauseButton: HTMLButtonElement
   private muteButton: HTMLButtonElement
@@ -32,35 +45,65 @@ export class TouchControls {
       <section class="start-overlay" aria-label="Start game">
         <div class="intro">
           <div class="lockup">
-            <div class="eyebrow"><i class="peak"></i>Willow Valley <span></span> Free roam</div>
+            <div class="eyebrow"><i class="peak"></i>Willow Valley<span></span></div>
             <h1>Backcountry <em>Run<i></i></em></h1>
-            <p>Off-road, off the grid</p>
+            <p>Off-road, off the grid.</p>
           </div>
           <div class="intro-actions">
-            <button class="start-button" disabled><span class="label">Loading</span><span class="chev">···</span></button>
+            <button class="start-button mode" disabled>${icons.compass}<span>Free roam</span>${icons.chevrons}</button>
+            <button class="race-button mode secondary" disabled>${icons.flag}<span>Race</span>${icons.chevrons}</button>
           </div>
+        </div>
+        <div class="setup" hidden>
+          <button class="back">${icons.left} Back</button>
+          <h2>Race setup</h2>
+          <section class="circuit">
+            <canvas width="320" height="230" aria-label="Generated track preview"></canvas>
+            <div><strong class="distance"></strong><small>5 opponents</small><button class="shuffle">${icons.reset} New track</button></div>
+          </section>
+          <fieldset><legend>Laps</legend><div>${[2,3,5].map(n=>`<label><input type="radio" name="laps" value="${n}" ${n===3?'checked':''}><span>${n}</span></label>`).join('')}</div></fieldset>
+          <fieldset><legend>Opponent difficulty</legend><div>${['Easy','Medium','Hard'].map(d=>`<label><input type="radio" name="difficulty" value="${d}" ${d==='Medium'?'checked':''}><span>${d}</span></label>`).join('')}</div></fieldset>
+          <button class="go mode">${icons.flag}<span>Start race</span>${icons.chevrons}</button>
         </div>
         <div class="loading-status" role="status">Building Willow Valley…</div>
       </section>
-      <div class="pause-overlay" hidden><div><span class="eyebrow">TAKE YOUR TIME</span><h2>Just a pit stop.</h2><p>The valley will wait.</p><button class="resume-button"><span class="label">Back to the drive</span><span class="chev">${icons.chevrons}</span></button></div></div>
+      <div class="pause-overlay" hidden><div>
+        <span class="eyebrow">Willow Valley</span><h2>Paused</h2>
+        <button class="resume-button mode">${icons.play}<span>Resume</span>${icons.chevrons}</button>
+        <button class="restart mode secondary">${icons.reset}<span>Restart race</span>${icons.chevrons}</button>
+        <button class="menu">Main menu</button>
+      </div></div>
+      <div class="results pause-overlay" hidden><div>
+        <span class="eyebrow">Race complete</span><h2></h2><p></p>
+        <button class="restart mode">${icons.reset}<span>Race again</span>${icons.chevrons}</button>
+        <button class="menu">Main menu</button>
+      </div></div>
       <div class="tilt-status" role="status" aria-live="polite"></div>`
     parent.append(this.root)
     this.overlay = this.root.querySelector('.start-overlay')!
-    this.startButton = this.root.querySelector('.start-button')!
+    this.setup = this.root.querySelector('.setup')!
+    this.raceButton = this.root.querySelector('.race-button')!
     this.status = this.root.querySelector('.loading-status')!
     this.pauseButton = this.root.querySelector('.pause-toggle')!
     this.muteButton = this.root.querySelector('.mute-toggle')!
     this.tiltStatus = this.root.querySelector('.tilt-status')!
     this.tiltButtons = this.root.querySelectorAll('.tilt-toggle')
     this.root.querySelectorAll<HTMLElement>('[data-control]').forEach(el => input.bind(el, el.dataset.control as Control))
-    this.startButton.addEventListener('click', () => {
-      if (this.startButton.disabled) return
-      // Both APIs are entered before any await, preserving the originating user gesture.
-      actions.start()
-      // The intro text fades while the camera sweeps round (Game.start); Game calls play() when it lands.
-      document.body.classList.add('starting'); setTimeout(() => { this.overlay.hidden = true }, 800)
-      input.clear(); this.startButton.blur()
+    const generate = () => {
+      const track = actions.generate()
+      drawCircuit(this.setup.querySelector('canvas')!,track)
+      this.setup.querySelector('.distance')!.textContent = (track.length/1000).toFixed(2)+' km'
+    }
+    this.root.querySelector('.start-button')!.addEventListener('click',()=>actions.start())
+    this.raceButton.addEventListener('click',()=>{ generate(); this.showSetup(true) })
+    this.setup.querySelector('.back')!.addEventListener('click',()=>this.showSetup(false))
+    this.setup.querySelector('.shuffle')!.addEventListener('click',generate)
+    this.setup.querySelector('.go')!.addEventListener('click',()=>{
+      const selected = (name:string)=>this.setup.querySelector<HTMLInputElement>(`[name="${name}"]:checked`)!.value
+      actions.start({laps: Number(selected('laps')) as Options['laps'],difficulty:selected('difficulty') as Difficulty})
     })
+    this.root.querySelectorAll('.menu').forEach(el=>el.addEventListener('click',actions.menu))
+    this.root.querySelectorAll('.restart').forEach(el=>el.addEventListener('click',actions.restart))
     this.tiltButtons.forEach(el => el.addEventListener('click', () => {
       this.wantTilt = !this.wantTilt
       void this.enableTilt(this.wantTilt)
@@ -88,15 +131,46 @@ export class TouchControls {
     this.tiltStatus.textContent = on && !enabled ? 'No motion sensor found. Steering buttons are ready.' : enabled ? 'Tilt steering on. Hold your device like a steering wheel.' : ''
     setTimeout(() => { this.tiltStatus.textContent = '' }, 4000)
   }
+  private showSetup(open:boolean) {
+    this.setup.hidden = !open
+    this.overlay.querySelector<HTMLElement>('.intro')!.hidden = open
+    this.status.hidden = open
+    if (open) this.setup.querySelector('button')!.focus({preventScroll:true})
+    else this.raceButton.focus({preventScroll:true})
+  }
+  back() { if (!this.setup.hidden) this.showSetup(false) }
+  menu() {
+    this.setPaused(false)
+    this.root.querySelector<HTMLElement>('.results')!.hidden = true
+    document.body.classList.remove('starting','playing','racing','finished')
+    this.overlay.inert = false
+    this.showSetup(false)
+    this.raceButton.blur()
+  }
+  start(racing:boolean) {
+    this.setPaused(false)
+    this.root.querySelector<HTMLElement>('.results')!.hidden = true
+    document.body.classList.remove('finished')
+    document.body.classList.toggle('racing',racing)
+    document.body.classList.add('starting')
+    this.overlay.inert = true
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+  finish(race: Race) {
+    const results = this.root.querySelector<HTMLElement>('.results')!
+    document.body.classList.add('finished')
+    results.hidden = false
+    results.querySelector('h2')!.textContent = race.position + ['','st','nd','rd','th','th','th'][race.position] + ' place'
+    results.querySelector('p')!.textContent = 'Time  ' + formatTime(race.time) + '   ·   Best lap  ' + formatTime(Math.min(...race.player.times))
+  }
   ready() {
-    this.startButton.disabled = false; this.startButton.innerHTML = `<span class="label">Start your engine</span><span class="chev">${icons.chevrons}</span>`
-    if (document.body.classList.contains('touch')) this.status.textContent = 'Hold DRIVE to explore. Brake slows you down, then reverses.'
-    else this.status.innerHTML = '<b>WASD / Arrows</b> Drive<i>·</i><b>Space</b> Handbrake<i>·</i><b>R</b> Reset'
+    this.overlay.querySelectorAll<HTMLButtonElement>('.mode').forEach(el=>el.disabled=false)
+    if (document.body.classList.contains('touch')) this.status.textContent = 'Hold DRIVE to accelerate. Brake to slow down or reverse.'
+    else this.status.innerHTML = '<span><kbd>WASD</kbd> Drive</span><span><kbd>Space</kbd> Handbrake</span><span><kbd>R</kbd> Reset</span><span><kbd>Esc</kbd> Pause</span>'
     void document.fonts.ready.then(dismissSplash)
   }
   /** The intro sweep has landed: fade in the HUD and controls. */
   play() { document.body.classList.add('playing') }
-  loading(text: string) { this.status.textContent = text }
   setPaused(paused: boolean) {
     this.root.querySelector<HTMLElement>('.pause-overlay')!.hidden = !paused
     this.pauseButton.innerHTML = paused ? icons.play : icons.pause
@@ -107,5 +181,5 @@ export class TouchControls {
     this.muteButton.innerHTML = muted ? icons.muted : icons.sound
     this.muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound'); this.muteButton.setAttribute('aria-pressed', String(muted))
   }
-  error(message: string) { this.status.textContent = message; this.startButton.textContent = 'PLEASE RELOAD TO TRY AGAIN'; dismissSplash() }
+  error(message: string) { this.status.textContent = message; dismissSplash() }
 }

@@ -43,7 +43,7 @@ if patched != html:
     index.write_text(patched)
     print('index.html: logo bar positions updated')
 
-# Social card: supersampled capture of the real start screen (no car), shrunk to 1200x630.
+# Social card: supersampled capture of the real start screen (no controls), shrunk to 1200x630.
 bg = Image.open(RAW / 'og-background.png').convert('RGB').resize((1200, 630), Image.LANCZOS)
 out = ROOT / 'public/assets/img/og-image.jpg'
 bg.save(out, quality=88, optimize=True, progressive=True)

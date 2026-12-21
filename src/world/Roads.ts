@@ -4,7 +4,7 @@ export const Surface = { Grass: 0, Mud: 1, Rock: 2, Sand: 3, Water: 4, Tarmac: 5
 export type SurfaceId = typeof Surface[keyof typeof Surface]
 export const SURFACE_NAMES = ['Grass', 'Mud', 'Rock', 'Sand', 'Water', 'Tarmac', 'Dirt'] as const
 export interface RoadPoint { x: number; z: number; y: number }
-export interface Road { name: string; width: number; surface: SurfaceId; points: RoadPoint[] }
+export interface Road { circuit?: boolean; name: string; width: number; surface: SurfaceId; points: RoadPoint[] }
 
 function spline(a: number, b: number, c: number, d: number, t: number) {
   return 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
+import { Vector3 } from 'three'
 import { modules } from './harness.mjs'
 const { server, result: [{ Vehicle }, { Surface }] } = await modules(['game/Vehicle', 'world/Roads'])
 after(() => server.close())
@@ -70,7 +70,7 @@ test('in the air, forward pitches the nose down and back pitches it up, to a hel
 test('in the air, right rolls the right side down and left the left side, to a held angle', () => {
   const roll = (steer, seconds = 0.8) => {
     const v = car(); v.position.y = 80; v.velocity.set(0, 0, 20); run(v, seconds, { ...idle, steer })
-    return Vector3.Cross(v.up, v.forward).y // the body's right side: below zero when it dips
+    return v.up.cross(v.forward).y // the body's right side: below zero when it dips
   }
   assert(roll(1) < -0.25, 'right side down'); assert(roll(-1) > 0.25, 'left side down')
   const held = roll(1, 3)

@@ -4,7 +4,7 @@ import { inside } from './Features'
 import { KICKERS } from './Terrain'
 import type { World } from './World'
 
-/** Kept free of Babylon so the physics (and the generation worker) can use it; a test pins it to CHUNK_SIZE. */
+/** Kept free of rendering code so the physics (and the generation worker) can use it; a test pins it to CHUNK_SIZE. */
 export const PLACEMENT_CHUNK = 128
 export interface PropPlacement { kind: number; x: number; y: number; z: number; yaw: number; scale: number }
 export function placements(world: World, cx: number, cz: number) {

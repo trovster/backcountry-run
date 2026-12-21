@@ -34,7 +34,10 @@ export class Input {
     }, options)
     window.addEventListener('keydown', e => {
       const c = KEYS[e.code]
-      if (!c || (e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName))) return
+      if (!c || (e.target instanceof HTMLElement && (
+        (c !== 'pause' && /INPUT|TEXTAREA/.test(e.target.tagName)) ||
+        (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
+      ))) return
       e.preventDefault()
       if (!e.repeat) this.press(c, 'key:' + e.code)
     }, options)

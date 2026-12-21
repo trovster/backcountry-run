@@ -30,7 +30,7 @@ The peak mark (`src/peak.svg`) on a plain `#192e2c` background. Square and full-
 
 ## Social card
 
-`public/assets/img/og-image.jpg` (1200 × 630) is a 2400 × 1260 capture of the running game, shrunk for smooth edges. The buggy and HUD are hidden, the camera is posed by the `OG` constants at the top of `scripts/artwork.mjs` (a spot relative to a teleport point, in metres), and the real start-screen lockup sits over the scene. Move the camera there if the world changes and the shot stops being scenic.
+`public/assets/img/og-image.jpg` (1200 × 630) is a 2400 × 1260 capture of the running game, shrunk for smooth edges. The title camera frames the GLB buggy against the alpine skyline. The capture hides the controls and keeps the real title and tagline.
 
 ## iOS launch images
 

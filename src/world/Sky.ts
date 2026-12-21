@@ -1,18 +1,17 @@
-import { Color3, Color4, DirectionalLight, HemisphericLight, Mesh, MeshBuilder, ReflectionProbe, Scene, ShaderMaterial, StandardMaterial, Vector3, VertexData } from '@babylonjs/core'
+import { BackSide, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
 import { fbm, noise, smooth } from './Noise'
 
-export const SUN_DIRECTION = new Vector3(.6, -.45, -1).normalize()
-const hex = Color3.FromHexString
-const mix = Color3.Lerp
+export const SUN_DIRECTION = new Vector3(-.91, -.86, -.36).normalize()
+const hex = (value: string) => new Color(value)
+const mix = (a: Color, b: Color, t: number) => a.lerp(b,t)
 
 // The cloud plane is projected onto the dome. Its pattern stays in the sky as the camera pitches.
 const vertexSource = `
-  attribute vec3 position;
-  uniform mat4 worldViewProjection;
+
   varying vec3 ray;
   void main() {
     ray = position;
-    gl_Position = worldViewProjection * vec4(position, 1.);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`
 const fragmentSource = `
   precision highp float;
@@ -33,46 +32,46 @@ const fragmentSource = `
   void main() {
     vec3 d = normalize(ray);
     float h = max(d.y,0.);
-    vec3 sky = mix(vec3(1.,.876,.69),vec3(.30,.66,.91),smoothstep(.04,.235,h));
+    vec3 sky = mix(vec3(1.,.93,.77),vec3(.32,.72,.95),smoothstep(.025,.215,h));
     sky = mix(sky,vec3(.11,.39,.72),smoothstep(.26,.85,h));
     float sun = max(0.,dot(d,vec3(${-SUN_DIRECTION.x},${-SUN_DIRECTION.y},${-SUN_DIRECTION.z})));
     sky += vec3(.69,.37,.10)*pow(sun,29.);
     vec2 uv = d.xz/(h+.025)*2.3;
     float v = billows(uv);
     vec3 cloud = mix(vec3(.74,.78,.85),vec3(1.,.99,.91),smoothstep(.33,.64,billows(uv+vec2(-.12,.18))));
-    sky = mix(sky,cloud,smoothstep(.485,.60,v)*smoothstep(.085,.23,h));
+    sky = mix(sky,cloud,smoothstep(.49,.607,v)*smoothstep(.04,.16,h));
     sky += vec3(1.,.92,.65)*(pow(sun,110.)*.6 + smoothstep(.9995,.9998,sun));
-    gl_FragColor = vec4(pow(sky,vec3(2.2)),1.);
+    gl_FragColor = vec4(sky,1.);
   }`
 
 /** Three overlapping radial ridges, with fluted rock faces and snow collecting on the upper shelves. */
-function skyline(scene: Scene) {
-  const positions: number[] = [], indices: number[] = [], colors: number[] = [], normals: number[] = []
-  const samples = 768, rows = 15
+function skyline(sector: number) {
+  const positions: number[] = [], indices: number[] = [], colors: number[] = []
+  const samples = 124, rows = 26
   for (let layer = 0; layer < 3; layer++) {
-    const base = positions.length / 3, radius = 1250 - layer * 210
+    const base = positions.length / 3, radius = 1450 - layer * 310
     for (let i = 0; i <= samples; i++) {
-      const a = (i % samples) * 2 * Math.PI / samples
+      const a = (sector + i / samples) * Math.PI / 6
       const x = Math.sin(a), z = Math.cos(a)
       const ridge = (scale: number) => noise(x * scale, z * scale, 12 + layer * 773)
-      const summit = Math.max(0, 1 - Math.hypot(x - .18, z - .984) * 3.6)
-      const rough = ridge(6) * .045 + ridge(16) * .025 + ridge(50) * .012 + ridge(100) * .006
-      const peak = layer === 0 ? .109 + rough * .79 + .087 * summit ** 1.45
-        : layer === 1 ? .074 + rough * .57 : .04 + rough * .36
+      const summit = Math.max(0, 1 - Math.min(Math.hypot(x - .18, z - .984),Math.hypot(x+.687,z+.727)) * 4.2)
+      const rough = ridge(6) * .045 + ridge(16) * .025 + ridge(50) * .012 + ridge(100) * .006 + ridge(185) * .003
+      const peak = layer === 0 ? .121 + rough * .95 + .092 * summit ** 1.15
+        : layer === 1 ? .083 + rough * .66 : .045 + rough * .36
       for (let j = 0; j <= rows; j++) {
         const t = j / rows
         const fold = fbm(x * 19 + t * 1.7, z * 19 - t * 1.2, 15 + layer)
         const r = radius * (.84 + .16 * t + .056 * fold * (1 - t))
         const y = peak * t - .08 * (1 - t) ** 2
         positions.push(x * r, y * radius, z * r)
-        normals.push(0, 1, 0)
         const veins = fbm(x * 43 + t * t * 3, z * 43 + t * 4, 193 + layer)
-        const light = smooth(-.48,.6,fold * .64 + veins * .76 + ridge(9) * .21)
+        const scree = noise(x*165+t*12,z*165-t*8,632)
+        const light = smooth(-.48,.6,fold * .89 + veins * .92 + ridge(9) * .21 + scree*.18)
         let c = layer === 0 ? mix(hex('#566986'), hex('#b0b8bb'), light)
           : layer === 1 ? mix(hex('#496578'), hex('#829591'), light)
           : mix(hex('#486963'), hex('#96aa78'), light)
         if (!layer) {
-          const snow = smooth(.149, .19, y + veins * .043 + ridge(85) * .015 + light * .012)
+          const snow = smooth(.14, .15, y + scree*.014 + veins * .061 + ridge(85) * .015 + light * .012)
           c = mix(c, mix(hex('#b8cee0'), hex('#fff5db'), light), snow)
         }
         c = mix(hex('#bdd4d4'), c, smooth(-.012, [.135, .087, .058][layer]!, y))
@@ -84,33 +83,21 @@ function skyline(scene: Scene) {
       }
     }
   }
-  const mesh = new Mesh('alpine skyline', scene), data = new VertexData()
-  Object.assign(data, { positions, normals, colors, indices }); data.applyToMesh(mesh)
-  const mat = new StandardMaterial('atmospheric perspective', scene)
-  mat.disableLighting = true; mat.fogEnabled = false; mat.emissiveColor = Color3.White()
-  mat.backFaceCulling = false; mat.freeze()
-  mesh.material = mat; mesh.infiniteDistance = true; mesh.isPickable = false
-  return mesh
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
+  geometry.setAttribute('color',new Float32BufferAttribute(colors,4))
+  geometry.setIndex(indices)
+  return new Mesh(geometry, new MeshBasicMaterial({vertexColors:true,side:DoubleSide,fog:false}))
 }
 
-export function createSky(scene: Scene) {
-  scene.fogColor = hex('#bdd4d4')
-  scene.clearColor = Color4.FromColor3(scene.fogColor)
-  scene.fogMode = Scene.FOGMODE_EXP2
-  scene.fogDensity = .0037
-  const hemi = new HemisphericLight('blue sky fill', Vector3.Up(), scene)
-  hemi.diffuse = hex('#c7ddff'); hemi.groundColor = hex('#887e80'); hemi.intensity = .8
-  const sun = new DirectionalLight('afternoon sun', SUN_DIRECTION.clone(), scene)
-  sun.diffuse = hex('#ffe4b8'); sun.intensity = 1.6
-  const sky = MeshBuilder.CreateSphere('sky dome', { diameter: 3200, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene)
-  sky.material = new ShaderMaterial('sky', scene, { vertexSource, fragmentSource }, {
-    attributes: ['position'], uniforms: ['worldViewProjection'],
-  })
-  sky.isPickable = false; sky.infiniteDistance = true
-  const ridges = skyline(scene)
-  // One-off image-based lighting: the dome and ridges are baked once into a mipped cube for PBR reflections (offline, no assets).
-  const probe = new ReflectionProbe('sky probe', 128, scene, true)
-  probe.renderList!.push(sky, ridges); probe.refreshRate = 0; probe.position.set(0, 2, 0)
-  scene.environmentTexture = probe.cubeTexture; scene.environmentIntensity = .9
-  return sun
+export function createSky() {
+  const sky = new Group()
+  const dome = new Mesh(new SphereGeometry(1800,48,24), new ShaderMaterial({
+    side: BackSide, depthWrite: false, vertexShader: vertexSource, fragmentShader: fragmentSource,
+  }))
+  dome.renderOrder = -1
+  sky.add(dome)
+  // Cull the sectors behind the chase camera.
+  for (let i=0;i<12;i++) sky.add(skyline(i))
+  return sky
 }

@@ -1,6 +1,5 @@
-import { Color3, Mesh, StandardMaterial, VertexBuffer, VertexData } from '@babylonjs/core'
-import type { Scene } from '@babylonjs/core'
-import type { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial } from 'three'
+import type { Group, Vector3 } from 'three'
 import { Surface } from '../world/Roads'
 import type { SurfaceId } from '../world/Roads'
 
@@ -8,7 +7,7 @@ export const SKID = {
   quads: 1600, // ring buffer size: the oldest marks are overwritten
   halfWidth: 0.2, // half the width of a tyre mark (m)
   step: 0.3, // minimum distance between samples (m)
-  lift: 0.06, // height above the ground along its normal (m)
+  lift: 0.095, // height above the ground along its normal (m)
 }
 // rgba per surface: near-black rubber on tarmac, a darker rut of the surface colour elsewhere.
 const COLORS: Record<SurfaceId, number[]> = {
@@ -20,25 +19,23 @@ interface Trail { x: number; y: number; z: number; ax: number; ay: number; az: n
 
 /** One ring-buffer mesh of tyre marks that follow the terrain. Never touches the simulation. */
 export class SkidMarks {
-  private mesh: Mesh
+  private mesh: Mesh<BufferGeometry, MeshBasicMaterial>
   private positions = new Float32Array(SKID.quads * 12)
   private colors = new Float32Array(SKID.quads * 16)
   private next = 0
   private dirty = false
   private trails = new Map<number, Trail>()
 
-  constructor(scene: Scene) {
+  constructor(scene: Group) {
     const indices: number[] = []
     for (let q = 0; q < SKID.quads; q++) indices.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3)
-    const data = new VertexData()
-    Object.assign(data, { positions: this.positions, colors: this.colors, indices })
-    this.mesh = new Mesh('tyre marks', scene)
-    data.applyToMesh(this.mesh, true)
-    const material = new StandardMaterial('tyre marks', scene)
-    material.disableLighting = true; material.emissiveColor = Color3.White(); material.backFaceCulling = false
-    material.zOffset = -2
-    this.mesh.material = material; this.mesh.hasVertexAlpha = true
-    this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true
+    const geometry = new BufferGeometry()
+    geometry.setIndex(indices)
+    geometry.setAttribute('position',new BufferAttribute(this.positions,3))
+    geometry.setAttribute('color',new BufferAttribute(this.colors,4))
+    this.mesh = new Mesh(geometry, new MeshBasicMaterial({side:DoubleSide,vertexColors:true,transparent:true,depthWrite:false}))
+    this.mesh.frustumCulled = false
+    scene.add(this.mesh)
   }
 
   /** Call every frame per wheel with its ground contact; `on` while it is sliding on the ground (not in water or the air). */
@@ -67,10 +64,10 @@ export class SkidMarks {
   /** Upload new marks once per frame. */
   flush() {
     if (!this.dirty) return
-    this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions)
-    this.mesh.updateVerticesData(VertexBuffer.ColorKind, this.colors)
+    this.mesh.geometry.attributes.position.needsUpdate = true
+    this.mesh.geometry.attributes.color.needsUpdate = true
     this.dirty = false
   }
 
-  dispose() { this.mesh.material?.dispose(); this.mesh.dispose() }
+  dispose() { this.mesh.removeFromParent(); this.mesh.material.dispose(); this.mesh.geometry.dispose() }
 }

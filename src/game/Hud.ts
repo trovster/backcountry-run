@@ -1,4 +1,6 @@
-import type { Engine, Scene } from '@babylonjs/core'
+import type { WebGLRenderer } from 'three'
+import type { Race } from '../race/Race'
+import { drawCircuit, formatTime } from '../race/Map'
 import type { Vehicle } from './Vehicle'
 import type { Streamer } from '../world/Streamer'
 import type { World } from '../world/World'
@@ -20,6 +22,8 @@ export class Hud {
     this.root.innerHTML = `
       <header class="wordmark"><i class="peak"></i><div>Backcountry Run<small>Off-road, off the grid</small></div></header>
       <div class="location"><span class="live-dot"></span> WILLOW VALLEY</div>
+      <div class="timing"><span>Pos <b></b> / 6</span><span>Lap <b></b></span><time></time></div>
+      <div class="count"></div><div class="warning"></div>
       <div class="speed-card"><div class="surface">GRASS</div><div class="speed-reading"><b>0</b><span>MPH</span></div><div class="speed-line"><i></i></div><small class="coordinates">0° N · 0° E</small></div>
       <div class="minimap"><div class="map-label">WILLOW VALLEY <span>N${icons.north}</span></div><canvas width="320" height="320" aria-label="Map of the valley with your location"></canvas><div class="map-scale"><span>0</span><i></i><span>1 km</span></div></div>
       <div class="key-hint"><span>W A S D</span> DRIVE <em>·</em> <span>SPACE</span> HANDBRAKE <em>·</em> <span>R</span> RESET</div>
@@ -58,7 +62,7 @@ export class Hud {
     }
     return canvas
   }
-  update(v: Vehicle, engine: Engine, scene: Scene, streamer: Streamer, frameMs: number) {
+  update(v: Vehicle, engine: WebGLRenderer, streamer: Streamer, frameMs: number, race?: Race) {
     const time = performance.now()
     this.root.classList.toggle('airborne', v.airTime > 0.3)
     if (time - this.last < 90) return
@@ -69,6 +73,17 @@ export class Hud {
     this.coords.textContent = `${Math.abs(Math.round(v.position.z))} m ${v.position.z >= 0 ? 'N' : 'S'}  ·  ${Math.abs(Math.round(v.position.x))} m ${v.position.x >= 0 ? 'E' : 'W'}`
     this.root.querySelector<HTMLElement>('.speed-line i')!.style.width = `${Math.min(100, v.speed / 65 * 100)}%`
     const ctx = this.map.getContext('2d')!, size = this.map.width
+    if (this.stats) this.stats.textContent = `${Math.round(1000/frameMs)} FPS · ${frameMs.toFixed(1)} ms\n${engine.info.render.calls} draws\n${streamer.chunks.size} chunks · ${streamer.pending} queued\n${engine.info.render.triangles.toLocaleString()} triangles\n${v.grounded}/4 wheel contacts`
+    if (race) {
+      const [pos,lap] = this.root.querySelectorAll('.timing b')
+      pos.textContent = String(race.position); lap.textContent = race.lap + ' / ' + race.options.laps
+      this.root.querySelector('time')!.textContent = formatTime(race.time)
+      this.root.querySelector('.count')!.textContent = race.countdown > 0 ? String(Math.ceil(race.countdown)) : race.time < .8 ? 'GO!' : ''
+      const reset = document.body.classList.contains('touch') ? 'Tap reset' : 'Press R'
+      this.root.querySelector('.warning')!.textContent = race.player.offTrack ? 'Off course · '+reset+' to rejoin' : race.player.wrongWay ? 'Wrong way' : ''
+      drawCircuit(this.map,race.track,race)
+      return
+    }
     ctx.clearRect(0, 0, size, size); ctx.drawImage(this.mapImage, 0, 0, size, size)
     const x = (v.position.x + 2000) / 4000 * size, y = (2000 - v.position.z) / 4000 * size
     ctx.strokeStyle = '#f3eacb33'; ctx.lineWidth = 1
@@ -76,6 +91,5 @@ export class Hud {
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(v.forward.x, v.forward.z))
     ctx.shadowColor = '#142a23'; ctx.shadowBlur = 5; ctx.fillStyle = '#ffae22'; ctx.strokeStyle = '#101b25'; ctx.lineWidth = 3
     ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(12, 12); ctx.lineTo(0, 7); ctx.lineTo(-12, 12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore()
-    if (this.stats) this.stats.textContent = `${engine.getFps().toFixed(0)} FPS  ·  ${frameMs.toFixed(1)} ms\n${scene.getActiveMeshes().length} active meshes\n${streamer.chunks.size} chunks · ${streamer.pending} queued\n${Math.round(scene.getActiveIndices() / 3).toLocaleString()} triangles\n${v.grounded}/4 wheel contacts`
   }
 }

@@ -9,22 +9,22 @@
     <meta name="apple-mobile-web-app-title" content="Backcountry Run" />
     <meta name="application-name" content="Backcountry Run" />
     <meta name="theme-color" content="#192e2c" />
-    <meta name="description" content="Off-road, off the grid. Explore four kilometres of hills, rivers and backroads." />
+    <meta name="description" content="Explore Willow Valley in an off-road buggy or race five rivals on a randomly generated dirt circuit." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Backcountry Run" />
-    <meta property="og:title" content="Backcountry Run — An Open-World Driving Experience." />
-    <meta property="og:description" content="Off-road, off the grid." />
+    <meta property="og:title" content="Backcountry Run — Off-Road Racing and Free Roam" />
+    <meta property="og:description" content="Explore Willow Valley or race five rivals on a new dirt track every time." />
     <meta property="og:url" content="__SITE_URL__" />
     <meta property="og:image" content="__SITE_URL__assets/img/og-image.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Backcountry Run: Off-road, off the grid. Backcountry Run in angled lettering over a low-poly valley of hills, pines and a winding road." />
+    <meta property="og:image:alt" content="Backcountry Run. An orange buggy on a dirt trail beneath the peaks of Willow Valley." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Backcountry Run — An Open-World Driving Experience." />
-    <meta name="twitter:description" content="Off-road, off the grid." />
+    <meta name="twitter:title" content="Backcountry Run — Off-Road Racing and Free Roam" />
+    <meta name="twitter:description" content="Explore Willow Valley or race five rivals on a new dirt track every time." />
     <meta name="twitter:image" content="__SITE_URL__assets/img/og-image.jpg" />
-    <meta name="twitter:image:alt" content="Backcountry Run: Off-road, off the grid. Backcountry Run in angled lettering over a low-poly valley of hills, pines and a winding road." />
+    <meta name="twitter:image:alt" content="Backcountry Run. An orange buggy on a dirt trail beneath the peaks of Willow Valley." />
     <link rel="canonical" href="__SITE_URL__" />
     <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%assets/ui/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%assets/ui/apple-touch-icon.png" />
@@ -66,14 +66,14 @@
       #splash { position: fixed; inset: 0; z-index: 99; background: #192e2c; transition: opacity 0.4s; }
       #splash.done { opacity: 0; pointer-events: none; }
       /* Loading screen: the logo (assets/ui/logo-blank.webp, scripts/artwork.py) with a progress bar where the tagline goes, in the lockup's own skew and tilt. The vars between the markers are written by `npm run artwork`. */
-      #splash { /*bar*/--ox:0.086%;--oy:0.243%;--w:92.567%;--r:1082/669;--bl:0.833%;--bt:93.421%;--bw:50%;--bh:3.290%;--ar:1169/689;/*bar*/ }
+      #splash { /*bar*/--ox:0.086%;--oy:0.321%;--w:92.567%;--r:1082/666;--bl:0.833%;--bt:93.618%;--bw:50%;--bh:3.305%;--ar:1169/682;/*bar*/ }
       .logo { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(80vw, 520px, 120vh); aspect-ratio: var(--ar); }
       .logo img { display: block; width: 100%; height: 100%; }
       .logo-bar { position: absolute; left: var(--ox); bottom: var(--oy); width: var(--w); aspect-ratio: var(--r); transform: skewX(-9deg) rotate(-3deg); transform-origin: 0 100%; }
       .logo-bar b { position: absolute; left: var(--bl); top: var(--bt); width: var(--bw); height: var(--bh); border-radius: 99px; background: #ffffff33; overflow: hidden; }
       .logo-bar i { display: block; width: 0; height: 100%; background: #ffb52e; transition: width 6s cubic-bezier(0.1, 0.7, 0.2, 1); }
     </style>
-    <title>Backcountry Run — An Open-World Driving Experience.</title>
+    <title>Backcountry Run — Off-Road Racing and Free Roam</title>
   </head>
   <body>
     <div id="splash" role="status" aria-label="Loading"><div class="logo"><img src="%BASE_URL%assets/ui/logo-blank.webp" alt="Backcountry Run" /><span class="logo-bar"><b><i id="splash-fill"></i></b></span></div></div>

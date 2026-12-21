@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { NullEngine, Scene, Vector3, VertexBuffer } from '@babylonjs/core'
+import { Vector3 } from 'three'
 import { modules } from './harness.mjs'
-const { server, result: [{ World }, { buildTerrain, terrainData, terrainMaterial }, { placements }, { Vehicle }, { KICKERS }, { CHUNK_SIZE }, { PLACEMENT_CHUNK }, { localPoint }, { roadSample }] } = await modules(['world/World', 'world/ChunkMesh', 'world/Props', 'game/Vehicle', 'world/Terrain', 'world/ChunkMesh', 'world/Placements', 'world/Features', 'world/Roads'])
+const { server, result: [{ World }, { buildTerrain, terrainData, terrainMaterial, CHUNK_SIZE }, { placements, PLACEMENT_CHUNK }, { Vehicle }, { KICKERS }, { localPoint }, { roadSample }] } = await modules(['world/World', 'world/ChunkMesh', 'world/Placements', 'game/Vehicle', 'world/Terrain', 'world/Features', 'world/Roads'])
 after(() => server.close())
 const before = performance.now(), world = World.generate(1847)
 console.log(`World generation: ${Math.round(performance.now() - before)} ms`)
@@ -24,16 +24,16 @@ test('spawn is a dry flat clearing; mountain ring is high and steep', () => {
   }
 })
 test('terrain mesh heights and normals match the collision grid, including seams', () => {
-  const engine = new NullEngine(), scene = new Scene(engine)
+  const mesh = buildTerrain(world, 0, 0, terrainMaterial())
   try {
-    const mesh = buildTerrain(scene, world, 0, 0, terrainMaterial(scene)), positions = mesh.getVerticesData(VertexBuffer.PositionKind)
+    const positions = mesh.geometry.attributes.position.array
     for (let i = 0; i < 33 * 33 * 3; i += 3) assert(Math.abs(positions[i + 1] - world.heightAt(positions[i], positions[i + 2])) < 0.00001)
     const a = terrainData(world, 0, 0), b = terrainData(world, 1, 0)
     for (let z = 0; z < 33; z++) {
       assert.deepEqual(a.positions.slice((z * 33 + 32) * 3, (z * 33 + 33) * 3), b.positions.slice(z * 33 * 3, (z * 33 + 1) * 3))
       assert.deepEqual(a.normals.slice((z * 33 + 32) * 3, (z * 33 + 33) * 3), b.normals.slice(z * 33 * 3, (z * 33 + 1) * 3))
     }
-  } finally { engine.dispose() }
+  } finally { mesh.geometry.dispose(); mesh.material.dispose() }
 })
 test('river beds remain below their monotonically downhill water profiles', () => {
   for (const river of world.rivers) for (let i = 1; i < river.points.length; i++) {
@@ -70,7 +70,7 @@ test('driving through the tunnel both ways at 15 and 45 m/s stays upright, and o
     const v = new Vehicle(), z0 = f.z - dir * 110
     v.reset(new Vector3(f.x, world.heightAt(f.x, z0) + 1.1, z0), dir > 0 ? 0 : Math.PI)
     for (let i = 0; i < 120; i++) v.step(1 / 120, { steer: 0, throttle: 0, brake: 0, handbrake: 0 }, world)
-    v.velocity.copyFrom(v.forward.scale(speed))
+    v.velocity.copy(v.forward).multiplyScalar(speed)
     let air = 0
     for (let i = 0; i < 1800 && (v.position.z - f.z) * dir < 110; i++) {
       v.step(1 / 120, { steer: 0, throttle: 0.6, brake: 0, handbrake: 0 }, world)
@@ -182,7 +182,7 @@ test('the buggy cannot pass through a bridge rail or a roadside fence at 20 m/s,
     const v = new Vehicle(), across = side * (bridge.halfWidth - 0.12), start = across - side * 4
     v.reset(new Vector3(bridge.x + start, bridge.y + 1.1, bridge.z), side > 0 ? Math.PI / 2 - angle : -Math.PI / 2 + angle)
     for (let k = 0; k < 60; k++) v.step(1 / 120, idle, deck)
-    v.velocity.set(Math.sin(v.rotation.toEulerAngles().y) * 20, 0, Math.cos(v.rotation.toEulerAngles().y) * 20)
+    v.velocity.set(v.forward.x, 0, v.forward.z).normalize().multiplyScalar(20)
     let farthest = 0, hit = 0
     for (let k = 0; k < 240; k++) { v.step(1 / 120, idle, deck); farthest = Math.max(farthest, side * (v.position.x - bridge.x)); hit = Math.max(hit, v.events.wall) }
     assert(hit > 3, `side ${side} angle ${angle}: no impact`); assert(farthest < bridge.halfWidth, `side ${side} angle ${angle}: reached ${farthest}`)
@@ -191,7 +191,7 @@ test('the buggy cannot pass through a bridge rail or a roadside fence at 20 m/s,
   for (const side of [-1, 1]) {
     const v = new Vehicle(); v.reset(new Vector3(bridge.x + side * 8, bridge.y + 1.1, bridge.z), -side * Math.PI / 2 + side * 0.3)
     for (let k = 0; k < 60; k++) v.step(1 / 120, idle, deck)
-    const yaw = v.rotation.toEulerAngles().y; v.velocity.set(Math.sin(yaw) * 20, 0, Math.cos(yaw) * 20)
+    v.velocity.set(v.forward.x, 0, v.forward.z).normalize().multiplyScalar(20)
     let nearest = Infinity
     for (let k = 0; k < 240; k++) { v.step(1 / 120, idle, deck); nearest = Math.min(nearest, side * (v.position.x - bridge.x)) }
     assert(nearest > bridge.halfWidth - 0.1, `from outside, side ${side}: reached ${nearest}`)
@@ -200,7 +200,7 @@ test('the buggy cannot pass through a bridge rail or a roadside fence at 20 m/s,
   for (const [fx, z, dir] of [[-7, 200, 1], [-7, 200, -1], [7, 230, 1], [7, 230, -1]]) {
     const v = new Vehicle(); v.reset(new Vector3(fx - dir * 5, world.heightAt(fx - dir * 5, z) + 1.1, z), Math.PI / 2 * dir - dir * 0.25)
     for (let k = 0; k < 120; k++) v.step(1 / 120, idle, world)
-    const yaw = v.rotation.toEulerAngles().y; v.velocity.set(Math.sin(yaw) * 20, 0, Math.cos(yaw) * 20)
+    v.velocity.set(v.forward.x, 0, v.forward.z).normalize().multiplyScalar(20)
     let hit = 0, past = -Infinity
     for (let k = 0; k < 240; k++) { v.step(1 / 120, idle, world); hit = Math.max(hit, v.events.wall); past = Math.max(past, dir * (v.position.x - fx)) }
     assert(hit > 3, `fence ${fx} dir ${dir}: no impact`); assert(past < 0, `fence ${fx} dir ${dir}: passed by ${past}`)

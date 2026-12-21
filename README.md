@@ -4,9 +4,18 @@
 
 > **Off-road, off the grid.**
 
-Backcountry Run is a Babylon.js open-world buggy game: four kilometres of hills, rivers and backroads in Willow Valley, with no menus and no finish line. Run `npm ci` and `npm run dev` with Node 24 (`.nvmrc`). `npm test` checks gameplay regressions; `npm run build` runs TypeScript and produces `dist/`.
+Backcountry Run is a Three.js buggy game set in Willow Valley, a four-kilometre-wide open world with hills, rivers, backroads and jumps.
 
-WASD or the arrow keys drive, Space is the handbrake, R resets the buggy, P or Escape pauses and M mutes. On phones and tablets there are on-screen pads, plus optional tilt steering. Sound is on by default; the preference is saved between visits. After you press Start your engine the camera sweeps round to the chase view before the HUD fades in and the buggy takes input. `?touch=1` forces the touch layout and `?stats` shows frame statistics.
+- **Free roam** lets you explore the valley at your own pace.
+- **Race** generates a closed dirt circuit on the valley terrain. Preview its shape and length or choose **New track** for another route. Pick **2, 3 or 5 laps** and **Easy, Medium or Hard** opponents, then start against five other buggies. Follow the red and white edges, bend signs and minimap. Crossing the gantry from the grid starts the first lap. If you leave the course, reset to rejoin at your last valid position.
+
+Drive with WASD or the arrow keys. Hold the brake to reverse. Space operates the handbrake, R resets the buggy, P or Escape pauses and M mutes. The pause menu lets you restart the same race or return to the main menu. Phones and tablets have touch controls and optional tilt steering. The sound preference is saved between visits.
+
+## Development
+
+Use Node 24 (`.nvmrc`). Run `npm ci` followed by `npm run dev`. Run `npm test` for the driving, terrain, model and racing tests and `npm run build` for TypeScript checks and a production build. The query options include `?touch=1`, `?stats`, `?quality=low` and `?seed=1847`. The terrain seed is independent of the random race route.
+
+The original buggy is included as `public/assets/models/buggy.glb`. Edit `scripts/buggy.mjs` and run `npm run model` to regenerate it. The model uses metres, +Z forward and named wheel, wishbone and strut nodes driven by the suspension simulation. All six buggies share geometry and have independent paint and brake lamps.
 
 ## GitHub Pages
 
@@ -27,8 +36,9 @@ Vite copies `public/` into `dist/`. Production files are organised as:
 - `assets/img/`: the social card.
 - `assets/ui/`: app/UI JavaScript, fonts, the logo, favicon and app icons.
 - `assets/css/`: stylesheets.
-- `assets/engine/`: Babylon engine code and the world-generator worker.
-- `assets/render/`: shader code.
+- `assets/engine/`: Three.js core and loaders and the world-generator worker.
+- `assets/render/`: Three.js WebGL renderer.
+- `assets/models/`: the animated buggy model.
 - `assets/startup/`: iOS launch images, generated (not committed) by `scripts/startup-images.py`. CI runs it before the build; locally use `pip install pillow && npm run startup`.
 - `assets/sound/`: synthesised game-audio code; there are no audio recordings to download.
 

@@ -1,4 +1,4 @@
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Vector3 } from 'three'
 import { clamp } from './Noise'
 import { bakeTerrain, CELL, finishTerrain, GRID, HALF_MAP, sampleHeight } from './Terrain'
 import { createRoads, Surface } from './Roads'
