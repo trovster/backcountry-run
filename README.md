@@ -2,7 +2,7 @@
 
 # Backcountry Run
 
-**Off-road, off the grid.**
+> **Off-road, off the grid.**
 
 Backcountry Run is a Babylon.js open-world buggy game: four kilometres of hills, rivers and backroads in Willow Valley, with no menus and no finish line. Run `npm ci` and `npm run dev` with Node 24 (`.nvmrc`). `npm test` checks gameplay regressions; `npm run build` runs TypeScript and produces `dist/`.
 
